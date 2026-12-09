@@ -861,12 +861,16 @@ public final class HistoryViewModel {
 
     /// Applies a config change through the store. The store updates memory, writes the
     /// file and fires its `.internalSave` change, which the running coordinator uses to
-    /// reconcile connections directly — no file event round-trip required.
-    private func applyToConfig(serverURL: String, _ transform: (ServerConfig) -> ServerConfig) {
+    /// reconcile connections directly — no file event round-trip required. Returns false
+    /// and keeps the message in `serverTopicsError` when the write was refused.
+    @discardableResult
+    private func applyToConfig(serverURL: String, _ transform: (ServerConfig) -> ServerConfig) -> Bool {
         do {
             try configStore.replacingTopics(serverURL: serverURL, transform)
+            return true
         } catch {
             serverTopicsError = (error as? LocalizedError)?.errorDescription ?? "\(error)"
+            return false
         }
     }
 
@@ -877,6 +881,71 @@ public final class HistoryViewModel {
               let index = entries.firstIndex(where: { $0.topic == topic }) else { return }
         entries[index].status = status
         serverTopics[serverURL] = entries
+    }
+
+    // MARK: - Topic 备注 and order (sidebar context menu)
+
+    /// Same cap the settings editor enforces: the 备注 also lands in menu-bar rows and
+    /// notification titles, where a longer string would be truncated into noise.
+    static let aliasLimit = 64
+
+    /// The configured 备注 of one topic, trimmed; empty when it has none, which is what
+    /// tells the context menu to offer 添加备注 instead of 修改备注.
+    func displayName(for ref: TopicRef) -> String {
+        let stored = configStore.topicConfig(serverURL: ref.serverURL, topic: ref.topic)?.displayName
+        return stored?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+    }
+
+    /// Rewrites one topic's 备注 in the config file. Blank clears it, putting the topic id
+    /// back on every surface. Rejects text over `aliasLimit` instead of truncating it.
+    @discardableResult
+    func setDisplayName(_ name: String?, for ref: TopicRef) -> Bool {
+        let trimmed = name?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        guard trimmed.count <= Self.aliasLimit else { return false }
+        let note: String? = trimmed.isEmpty ? nil : trimmed
+        let applied = applyToConfig(serverURL: ref.serverURL) { server in
+            ServerConfig(
+                url: server.url, token: server.token,
+                topics: server.topics.map { $0.name == ref.topic ? $0.withDisplayName(note) : $0 },
+                allowedSchemes: server.allowedSchemes,
+                allowedDomains: server.allowedDomains,
+                fetchMissed: server.fetchMissed
+            )
+        }
+        if applied { refreshSidebar() }
+        return applied
+    }
+
+    /// Moves topics inside one server. The config file's order is what the sidebar *and*
+    /// the menu bar render, so a drop is a config edit rather than view state — that also
+    /// carries it to the other Macs through iCloud sync.
+    func moveTopics(serverURL: String, from source: IndexSet, to destination: Int) {
+        guard let topics = configStore.serverConfig(forURL: serverURL)?.topics,
+              !source.isEmpty,
+              source.allSatisfy({ topics.indices.contains($0) }) else { return }
+
+        // Reorder a copy first: onMove's destination is an index into the pre-move
+        // sequence, so the rows removed above it have to be discounted.
+        var reordered = topics
+        let moving = source.sorted().map { topics[$0] }
+        for index in source.sorted(by: >) { reordered.remove(at: index) }
+        let insertion = destination - source.filter { $0 < destination }.count
+        reordered.insert(contentsOf: moving, at: min(max(insertion, 0), reordered.count))
+
+        // A drop that ends where it started is not an edit: skip the config write, which
+        // would otherwise reconcile every connection of that server for nothing.
+        guard reordered.map(\.name) != topics.map(\.name) else { return }
+
+        let applied = applyToConfig(serverURL: serverURL) { server in
+            ServerConfig(
+                url: server.url, token: server.token,
+                topics: reordered,
+                allowedSchemes: server.allowedSchemes,
+                allowedDomains: server.allowedDomains,
+                fetchMissed: server.fetchMissed
+            )
+        }
+        if applied { refreshSidebar() }
     }
 
     /// Drops every local row of a topic the server no longer holds. The subscription stays —

@@ -6,6 +6,8 @@ import AppKit
 public struct HistoryView: View {
     @Bindable var viewModel: HistoryViewModel
     @State private var isBrowserPresented = false
+    /// Topic whose 备注 the context menu opened for editing.
+    @State private var aliasEdit: AliasEdit?
 
     /// Declared sidebar width band; SwiftUI owns the live width and scene state
     /// restoration (no more AppKit divider tracking).
@@ -113,10 +115,20 @@ public struct HistoryView: View {
                         topicRow(entry)
                             .tag(HistoryViewModel.Selection.topic(entry.ref))
                     }
+                    .onMove { source, destination in
+                        viewModel.moveTopics(serverURL: group.url, from: source, to: destination)
+                    }
                 }
             }
         }
         .listStyle(.sidebar)
+        // The 备注 editor lives on the sidebar, not the window root: the topic browser
+        // already owns the root's sheet slot, and two sheets on one view would fight.
+        .sheet(item: $aliasEdit) { edit in
+            TopicAliasSheet(topicRef: edit.ref, initial: edit.current) { newName in
+                viewModel.setDisplayName(newName, for: edit.ref)
+            }
+        }
         .safeAreaInset(edge: .bottom) {
             VStack(spacing: 8) {
                 if viewModel.totalUnread > 0 {
@@ -173,6 +185,16 @@ public struct HistoryView: View {
             unreadBadge(entry.unread)
         }
         .contextMenu {
+            let note = viewModel.displayName(for: entry.ref)
+            Button(note.isEmpty ? L("添加备注…") : L("修改备注…")) {
+                aliasEdit = AliasEdit(ref: entry.ref, current: note)
+            }
+            if !note.isEmpty {
+                Button(L("清除备注")) {
+                    viewModel.setDisplayName(nil, for: entry.ref)
+                }
+            }
+            Divider()
             Button(L("从服务器退役…"), role: .destructive) {
                 viewModel.confirmRetireTopic = entry.ref
             }
@@ -423,6 +445,83 @@ private struct TopicBrowserView: View {
             }
             .buttonStyle(.borderless)
             .help(L("取消订阅（本机会一并清掉该主题的历史）"))
+        }
+    }
+}
+
+/// Identity for the 备注 editor: the topic plus the text the sheet opened with.
+private struct AliasEdit: Identifiable {
+    let ref: TopicRef
+    let current: String
+    var id: String { "\(ref.serverURL)|\(ref.topic)" }
+}
+
+/// Editor for a single topic's 备注 — the only label that can carry Chinese, since the
+/// topic id itself is ASCII on the server.
+private struct TopicAliasSheet: View {
+    let topicRef: TopicRef
+    /// Returns false when the config write was refused; the sheet then stays open.
+    let onSave: (String?) -> Bool
+
+    @State private var text: String
+    @State private var saveFailed = false
+    @Environment(\.dismiss) private var dismiss
+
+    init(topicRef: TopicRef, initial: String, onSave: @escaping (String?) -> Bool) {
+        self.topicRef = topicRef
+        self.onSave = onSave
+        _text = State(initialValue: initial)
+    }
+
+    private var trimmed: String {
+        text.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private var isTooLong: Bool {
+        trimmed.count > HistoryViewModel.aliasLimit
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(L("备注"))
+                .font(.headline)
+            Text(L("菜单栏、历史列表和通知标题显示这个名字；留空则显示主题 id"))
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+
+            TextField(topicRef.topic, text: $text)
+                .textFieldStyle(.roundedBorder)
+                .onSubmit(save)
+
+            HStack {
+                Text(LF("%1$d/%2$d", trimmed.count, HistoryViewModel.aliasLimit))
+                    .font(.caption)
+                    .foregroundStyle(isTooLong ? .red : .secondary)
+                Spacer()
+                Button(L("取消")) { dismiss() }
+                    .keyboardShortcut(.cancelAction)
+                Button(L("保存"), action: save)
+                    .keyboardShortcut(.defaultAction)
+                    .disabled(isTooLong)
+            }
+
+            if saveFailed {
+                Text(L("保存失败，请检查配置文件是否可写"))
+                    .font(.caption)
+                    .foregroundStyle(.red)
+            }
+        }
+        .padding(16)
+        .frame(width: 380)
+    }
+
+    private func save() {
+        guard !isTooLong else { return }
+        if onSave(trimmed) {
+            dismiss()
+        } else {
+            saveFailed = true
         }
     }
 }

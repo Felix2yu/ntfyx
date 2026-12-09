@@ -67,6 +67,23 @@ public struct TopicConfig: Codable, Equatable, Sendable {
         fetchMissed ?? false
     }
 
+    /// The same topic under a different 备注, every other field carried over verbatim.
+    /// The identity stays `name`, so a rename here can never re-subscribe a topic.
+    func withDisplayName(_ displayName: String?) -> TopicConfig {
+        TopicConfig(
+            name: name,
+            displayName: displayName,
+            iconPath: iconPath,
+            iconSymbol: iconSymbol,
+            autoRunScript: autoRunScript,
+            autoRunScriptArgs: autoRunScriptArgs,
+            silent: silent,
+            clickUrl: clickUrl,
+            actions: actions,
+            fetchMissed: fetchMissed
+        )
+    }
+
     /// The user-visible name: `displayName` when it holds actual text, the topic id otherwise.
     /// Identity stays `name` — this is a label only, never a lookup key.
     var label: String {

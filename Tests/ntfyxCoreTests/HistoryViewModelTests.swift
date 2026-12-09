@@ -947,6 +947,86 @@ final class HistoryViewModelTests: XCTestCase {
         XCTAssertEqual(counts.values.reduce(0, +), 0)
     }
 
+    // MARK: - 备注 and drag order
+
+    /// The sidebar's context menu writes the 备注 straight into the config; the row, the
+    /// menu bar and the notification titles all read it back from there.
+    func testSetDisplayNamePersistsAndRelabelsTheRow() async throws {
+        let (path, configStore) = try configuredStore(topics: ["alerts", "deploys"])
+        defer { try? FileManager.default.removeItem(atPath: path) }
+        let store = try MessageStore.inMemory()
+        let vm = HistoryViewModel(
+            store: store, syncService: HistorySyncService(store: store), configStore: configStore
+        )
+        let ref = TopicRef(serverURL: "https://s.example", topic: "alerts")
+
+        XCTAssertEqual(vm.displayName(for: ref), "", "新主题没有备注")
+
+        XCTAssertTrue(vm.setDisplayName("  生产告警  ", for: ref))
+        XCTAssertEqual(vm.displayName(for: ref), "生产告警", "首尾空白要剪掉")
+        XCTAssertEqual(
+            configStore.topicConfig(serverURL: "https://s.example", topic: "alerts")?.displayName,
+            "生产告警"
+        )
+        XCTAssertEqual(vm.label(for: ref), "生产告警", "所有界面都读同一个 label")
+
+        try await waitUntil {
+            vm.groups.first?.topics.first { $0.ref == ref }?.label == "生产告警"
+        }
+    }
+
+    func testBlankRemarkClearsBackToTheTopicID() async throws {
+        let (path, configStore) = try configuredStore(topics: ["alerts"])
+        defer { try? FileManager.default.removeItem(atPath: path) }
+        let store = try MessageStore.inMemory()
+        let vm = HistoryViewModel(
+            store: store, syncService: HistorySyncService(store: store), configStore: configStore
+        )
+        let ref = TopicRef(serverURL: "https://s.example", topic: "alerts")
+
+        vm.setDisplayName("生产告警", for: ref)
+        XCTAssertTrue(vm.setDisplayName("   ", for: ref))
+
+        XCTAssertNil(configStore.topicConfig(serverURL: "https://s.example", topic: "alerts")?.displayName)
+        XCTAssertEqual(vm.label(for: ref), "alerts")
+    }
+
+    /// Over the cap the write is refused outright — the menu bar and the banner titles
+    /// cannot show a longer label, and a silently truncated 备注 is worse than none.
+    func testRemarkOverTheCapIsRejectedInsteadOfTruncated() throws {
+        let (path, configStore) = try configuredStore(topics: ["alerts"])
+        defer { try? FileManager.default.removeItem(atPath: path) }
+        let store = try MessageStore.inMemory()
+        let vm = HistoryViewModel(
+            store: store, syncService: HistorySyncService(store: store), configStore: configStore
+        )
+        let ref = TopicRef(serverURL: "https://s.example", topic: "alerts")
+        let tooLong = String(repeating: "警", count: HistoryViewModel.aliasLimit + 1)
+
+        XCTAssertFalse(vm.setDisplayName(tooLong, for: ref))
+        XCTAssertNil(configStore.topicConfig(serverURL: "https://s.example", topic: "alerts")?.displayName)
+    }
+
+    /// Dragging a row is a config edit: the file's topic order is what both the sidebar
+    /// and the menu bar render, so it has to survive the round trip through YAML.
+    func testMoveTopicsPersistsTheDroppedOrder() async throws {
+        let (path, configStore) = try configuredStore(topics: ["a", "b", "c"])
+        defer { try? FileManager.default.removeItem(atPath: path) }
+        let store = try MessageStore.inMemory()
+        let vm = HistoryViewModel(
+            store: store, syncService: HistorySyncService(store: store), configStore: configStore
+        )
+        let serverURL = "https://s.example"
+
+        vm.moveTopics(serverURL: serverURL, from: IndexSet(integer: 2), to: 0)
+        XCTAssertEqual(configStore.serverConfig(forURL: serverURL)?.topics.map(\.name), ["c", "a", "b"])
+        try await waitUntil { vm.groups.first?.topics.map(\.ref.topic) == ["c", "a", "b"] }
+
+        // Dropping the last row below the list moves nothing.
+        vm.moveTopics(serverURL: serverURL, from: IndexSet(integer: 2), to: 3)
+        XCTAssertEqual(configStore.serverConfig(forURL: serverURL)?.topics.map(\.name), ["c", "a", "b"])
+    }
+
     private func configuredStore(topics: [String]) throws -> (path: String, configStore: ConfigStore) {
         let src = tempConfigPath()
         let yaml = """

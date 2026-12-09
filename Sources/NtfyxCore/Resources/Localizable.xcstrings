@@ -21,6 +21,16 @@
         }
       }
     },
+    "%1$d/%2$d": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$d/%2$d"
+          }
+        }
+      }
+    },
     "%@ 不是文件夹": {
       "localizations": {
         "en": {
@@ -671,6 +681,16 @@
         }
       }
     },
+    "保存失败，请检查配置文件是否可写": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't save. Check that the configuration file is writable."
+          }
+        }
+      }
+    },
     "保存失败：%@": {
       "localizations": {
         "en": {
@@ -697,6 +717,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Trusted domains"
+          }
+        }
+      }
+    },
+    "修改备注…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit Remark…"
           }
         }
       }
@@ -2411,6 +2441,16 @@
         }
       }
     },
+    "添加备注…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add Remark…"
+          }
+        }
+      }
+    },
     "添加按钮动作": {
       "localizations": {
         "en": {
@@ -2477,6 +2517,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Clears this topic's cache on the server. Requires write access to the topic."
+          }
+        }
+      }
+    },
+    "清除备注": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clear Remark"
           }
         }
       }
