@@ -60,3 +60,18 @@ DerivedData/
 # architecture audit artifacts
 ntfyx-architecture-audit/
 .trae-html-share-packages/
+
+# 跨仓库 .gitignore 基线补齐（见 Felix2yu/.github docs/repo-baseline.md 第六节）
+.qoder/
+.opencode/
+.codex/
+.zcode/
+.mimocode/
+.codebuddy/
+Thumbs.db
+desktop.ini
+*.tmp
+*.bak
+node_modules/
+.env
+secrets/

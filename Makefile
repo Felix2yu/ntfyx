@@ -10,7 +10,7 @@ SWIFT_BUILD_FLAGS ?=
 SWIFT_RUN_FLAGS ?=
 SWIFT_TEST_FLAGS ?=
 
-.PHONY: help build clean run test open-xcode open-vscode
+.PHONY: help build dev clean run test lint fmt open-xcode open-vscode
 
 help:
 	@echo "Makefile targets:"
@@ -25,6 +25,18 @@ help:
 build:
 	@echo "Building package..."
 	@$(SWIFT) build $(SWIFT_BUILD_FLAGS)
+
+# 跨仓库七目标补齐（契约见 Felix2yu/.github/docs/makefile.md）
+# 本仓为 macOS Swift 客户端、无 Dockerfile，docker 目标豁免（见仓库登记 NO_DOCKER）。
+dev:
+	@$(MAKE) run
+
+lint:
+	@echo "Type-checking (swift build)..."
+	@$(SWIFT) build $(SWIFT_BUILD_FLAGS)
+
+fmt:
+	@if command -v swift-format >/dev/null 2>&1; then 		swift-format format -i -r Sources Tests; 	else 		echo "  （未安装 swift-format，跳过）"; 	fi
 
 # Clean build artifacts
 clean:
