@@ -22,7 +22,7 @@ let package = Package(
         )
     ],
     dependencies: [
-        .package(url: "https://github.com/jpsim/Yams.git", from: "5.0.0"),
+        .package(url: "https://github.com/jpsim/Yams.git", from: "6.4.1"),
         .package(url: "https://github.com/groue/GRDB.swift.git", from: "7.11.0")
     ],
     targets: [
