@@ -14,7 +14,7 @@ jobs:
     # and the macOS 27 SDK.
     runs-on: xcode-27
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Get version
         id: version
@@ -52,7 +52,7 @@ jobs:
           tar -czf "ntfyx-${VERSION}.tar.gz" ntfyx.app
       
       - name: Create Release
-        uses: softprops/action-gh-release@v1
+        uses: softprops/action-gh-release@v2
         with:
           files: .build/release/ntfyx-${{ steps.version.outputs.VERSION }}.tar.gz
           generate_release_notes: true

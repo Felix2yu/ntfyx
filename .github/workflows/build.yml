@@ -16,7 +16,7 @@ jobs:
     # against; 6.3 rejects some 6.4 syntax and has its own type-checker crash).
     runs-on: xcode-27
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Show Swift version
         run: swift --version
@@ -38,7 +38,7 @@ jobs:
           ./build-app.sh
 
       - name: Upload app bundle
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: ntfyx-app
           # A glob rather than the literal directory, so the zip keeps the ntfyx.app folder
@@ -71,7 +71,7 @@ jobs:
           fi
 
       - name: Upload binary
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: ntfyx
           path: .build/release/ntfyx
