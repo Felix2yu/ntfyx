@@ -7,6 +7,11 @@ on:
     branches: [main]
   workflow_dispatch:
 
+# One run per ref: a new push replaces an in-flight run instead of queueing behind it.
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
@@ -15,13 +20,26 @@ jobs:
     # Xcode 27 image (macOS 27, Swift 6.4 — the toolchain the sources are developed
     # against; 6.3 rejects some 6.4 syntax and has its own type-checker crash).
     runs-on: xcode-27
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
 
       - name: Show Swift version
         run: swift --version
 
+      - name: Cache SwiftPM dependencies
+        uses: actions/cache@v6
+        with:
+          path: |
+            .build/checkouts
+            .build/repositories
+            .build/artifacts
+            ~/.swiftpm
+          key: swiftpm-${{ runner.os }}-${{ hashFiles('Package.swift') }}
+          restore-keys: swiftpm-${{ runner.os }}-
+
       - name: Build
+        timeout-minutes: 20
         run: swift build -c release
 
       # Every UI string is a Chinese-keyed lookup; this catches keys with no English value,
