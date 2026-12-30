@@ -1,7 +1,6 @@
-# Simple Makefile for common tasks (non-invasive)
-# - Uses Swift Package commands when available
-# - Can open Xcode project/workspace if present, or fall back to `xed .`
-# - Does not modify source files
+# ntfyx —— 目标约定见 Felix2yu/.github/docs/makefile.md
+# 本仓为 macOS Swift 客户端、无 Dockerfile，docker 目标豁免（见仓库登记 NO_DOCKER）。
+# 可保留自有目标：run、open-xcode、open-vscode。
 
 SWIFT := swift
 PKG_NAME := ntfyx
@@ -10,33 +9,36 @@ SWIFT_BUILD_FLAGS ?=
 SWIFT_RUN_FLAGS ?=
 SWIFT_TEST_FLAGS ?=
 
-.PHONY: help build dev clean run test lint fmt open-xcode open-vscode
+.PHONY: help build dev run test lint lint-strict fmt clean open-xcode open-vscode
 
 help:
 	@echo "Makefile targets:"
-	@echo "  make build         # build via Swift Package Manager"
-	@echo "  make run           # run the executable (swift run)"
-	@echo "  make test          # run the test suite (swift test)"
-	@echo "  make clean         # swift package clean"
-	@echo "  make open-xcode    # open Xcode workspace/project if present, else open package with xed"
-	@echo "  make open-vscode   # open repository in VS Code (uses 'code' if available)"
+	@echo "  make build        编译（swift build）"
+	@echo "  make dev          运行客户端（等同 make run）"
+	@echo "  make run          运行可执行文件（swift run）"
+	@echo "  make test         测试（swift test）"
+	@echo "  make lint         编译期类型检查（swift build）"
+	@echo "  make lint-strict  追加 xcrun swift-format lint --strict（存量告警未清零）"
+	@echo "  make fmt          xcrun swift-format format -i 写回"
+	@echo "  make clean        swift package clean"
+	@echo "  make open-xcode   打开 Xcode workspace/project，否则 xed ."
+	@echo "  make open-vscode  在 VS Code 中打开仓库"
 
 # Build using SwiftPM
 build:
 	@echo "Building package..."
 	@$(SWIFT) build $(SWIFT_BUILD_FLAGS)
 
-# 跨仓库七目标补齐（契约见 Felix2yu/.github/docs/makefile.md）
-# 本仓为 macOS Swift 客户端、无 Dockerfile，docker 目标豁免（见仓库登记 NO_DOCKER）。
 dev:
 	@$(MAKE) run
 
-lint:
-	@echo "Type-checking (swift build)..."
-	@$(SWIFT) build $(SWIFT_BUILD_FLAGS)
+lint: build
+
+lint-strict: lint
+	xcrun swift-format lint -r --strict Sources Tests
 
 fmt:
-	@if command -v swift-format >/dev/null 2>&1; then 		swift-format format -i -r Sources Tests; 	else 		echo "  （未安装 swift-format，跳过）"; 	fi
+	xcrun swift-format format -i -r Sources Tests
 
 # Clean build artifacts
 clean:
